@@ -21,6 +21,12 @@ export class Turkey {
     this.hideLeft = 0;
     this.runTime = 0;
     this.stumbleLeft = 0;
+    // v4 game feel: a jump buffer (a press slightly before landing
+    // is remembered and fired on touchdown), plus a landing-squash
+    // timer the renderer reads for squash & stretch.
+    this.bufferLeft = 0;
+    this.bufferSounds = null;
+    this.squash = 0;
   }
 
   get bounds() {
@@ -32,9 +38,19 @@ export class Turkey {
   }
 
   jump(sounds) {
-    if (!this.onGround || this.hidden) return false;
+    if (this.hidden) return false;
+    // Airborne: remember the press briefly — update() fires it the
+    // moment the turkey lands, so a slightly-early press is not
+    // eaten. (No coyote window: in a runner the turkey only leaves
+    // the ground by jumping, so coyote time would be a double jump.)
+    if (!this.onGround) {
+      this.bufferLeft = 0.12;
+      this.bufferSounds = sounds;
+      return false;
+    }
     this.vy = TURKEY.jumpVelocity;
     this.onGround = false;
+    this.bufferLeft = 0;
     this.sliding = false;
     this.slideLeft = 0;
     sounds.jump();
@@ -70,6 +86,8 @@ export class Turkey {
       this.hideLeft -= dt;
       if (this.hideLeft <= 0) this.hidden = false;
     }
+    if (this.squash > 0) this.squash = Math.max(0, this.squash - dt * 5);
+    if (this.bufferLeft > 0) this.bufferLeft -= dt;
     if (!this.onGround) {
       this.vy += TURKEY.gravity * dt;
       this.y += this.vy * dt;
@@ -78,6 +96,14 @@ export class Turkey {
         this.y = floor;
         this.vy = 0;
         this.onGround = true;
+        this.squash = 0.16;
+        // A buffered press fires on touchdown — chain jumps feel
+        // responsive instead of swallowing the input.
+        if (this.bufferLeft > 0 && !this.hidden) {
+          const s = this.bufferSounds;
+          this.bufferLeft = 0;
+          this.jump(s || { jump() {} });
+        }
       }
     }
   }

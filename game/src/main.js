@@ -43,6 +43,31 @@ export class Game {
     this.titleButton = null;
     this.endButton = null;
     this.shotMode = false;
+    // v4 juice: simple particle pool (feathers on a hit, golden
+    // sparkles on corn) — pure decoration, never touches the rules.
+    this.particles = [];
+  }
+
+  spawnParticles(x, y, color, n, spread = 130) {
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const v = 30 + Math.random() * spread;
+      this.particles.push({
+        x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 60,
+        life: 0.55 + Math.random() * 0.3, age: 0, color,
+        r: 2 + Math.random() * 3,
+      });
+    }
+  }
+
+  stepParticles(dt) {
+    for (const p of this.particles) {
+      p.age += dt;
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.vy += 320 * dt;
+    }
+    this.particles = this.particles.filter((p) => p.age < p.life);
   }
 
   get distance() { return this.world.distance; }
@@ -90,6 +115,10 @@ export class Game {
     // the first stumble even with lives left. Getting caught is now
     // decided by the gap check in update(), after the grace window.
     this.farmer.surge(40);
+    // Feather burst sells the hit before the announcement is read.
+    const tb0 = this.turkey.bounds;
+    this.spawnParticles(tb0.x + tb0.w / 2, tb0.y + tb0.h / 2, '#a55a24', 12, 160);
+    this.spawnParticles(tb0.x + tb0.w / 2, tb0.y + tb0.h / 2, '#e8d9b0', 6, 120);
     this.sounds.hit();
     this.announce(`Ouch — ${reason}! ${this.lives} ${this.lives === 1 ? 'life' : 'lives'} left. The farmer is closing in!`);
     if (this.lives <= 0) this.finish('caught');
@@ -119,6 +148,7 @@ export class Game {
   update(dt) {
     if (this.state !== 'playing') return;
     this.time += dt;
+    this.stepParticles(dt);
     if (this.hitGrace > 0) this.hitGrace -= dt;
     this.turkey.update(dt);
     this.farmer.update(dt, this.turkey.hidden, this.turkey.stumbleLeft > 0, this.world.speed);
@@ -136,6 +166,7 @@ export class Game {
           e.passed = true;
           this.corn += 1;
           this.score += RUN.cornScore;
+          this.spawnParticles(e.x + 13, e.y + 15, '#ffd23e', 7, 80);
           this.sounds.corn();
         }
         continue;
@@ -168,6 +199,13 @@ export class Game {
     drawBackground(ctx, stage, this.distance, this.time);
     for (const e of this.world.entities) drawObstacle(ctx, e, stage);
     if (this.state !== 'title') drawTurkey(ctx, this.turkey, this.time);
+    // Particles on top of the actors, fading as they age.
+    for (const p of this.particles) {
+      ctx.globalAlpha = Math.max(0, 1 - p.age / p.life);
+      ctx.fillStyle = p.color;
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
     if (this.state === 'playing' || this.state === 'paused') {
       drawFarmer(ctx, this.farmer, this.time);
       if (this.farmer.gap < 120) drawSpeech(ctx, 'Come back here, dinner!', this.farmer.x + 10, 90);

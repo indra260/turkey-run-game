@@ -12,10 +12,20 @@ export function drawHud(ctx, game) {
   ctx.textAlign = 'left';
   ctx.fillText(`SCORE ${score}`, 16, 34);
   ctx.fillText(`${Math.floor(distance)} m / ${RUN.totalDistance} m`, 220, 34);
-  // Lives as little turkey heads.
+  // Lives as little turkey heads (v4: v3's plain red dots read as
+  // generic blobs; a head + beak + snood says "turkey lives").
   for (let i = 0; i < 3; i++) {
-    ctx.fillStyle = i < lives ? '#e05a4e' : 'rgba(255,255,255,0.25)';
-    ctx.beginPath(); ctx.arc(560 + i * 30, 26, 10, 0, Math.PI * 2); ctx.fill();
+    const hx = 560 + i * 30, hy = 26, alive = i < lives;
+    ctx.globalAlpha = alive ? 1 : 0.25;
+    ctx.fillStyle = '#c07f3a';
+    ctx.beginPath(); ctx.arc(hx, hy, 10, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#f7c948';
+    ctx.beginPath(); ctx.moveTo(hx + 8, hy - 3); ctx.lineTo(hx + 15, hy); ctx.lineTo(hx + 8, hy + 3); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#e05a4e';
+    ctx.beginPath(); ctx.ellipse(hx + 6, hy + 5, 3, 5, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#1c1c1c';
+    ctx.beginPath(); ctx.arc(hx + 3, hy - 3, 1.8, 0, Math.PI * 2); ctx.fill();
+    ctx.globalAlpha = 1;
   }
   ctx.fillStyle = '#ffd23e';
   ctx.font = 'bold 16px sans-serif';
@@ -62,10 +72,16 @@ function panel(ctx, title, lines, accent) {
   ctx.fillRect(0, 0, VIEW.width, VIEW.height);
   ctx.fillStyle = accent;
   ctx.fillRect(VIEW.width / 2 - 260, 92, 520, 6);
-  ctx.fillStyle = '#fff';
+  ctx.fillRect(VIEW.width / 2 - 260, 100, 520, 2);
   ctx.textAlign = 'center';
+  // v4: the title gets a hard drop shadow + warm fill so it reads as
+  // a logo, not plain white text floating on the dim.
   ctx.font = 'bold 52px sans-serif';
+  ctx.fillStyle = 'rgba(40,18,0,0.85)';
+  ctx.fillText(title, VIEW.width / 2 + 3, 173);
+  ctx.fillStyle = '#fff7e0';
   ctx.fillText(title, VIEW.width / 2, 170);
+  ctx.fillStyle = '#fff';
   ctx.font = '20px sans-serif';
   lines.forEach((line, i) => ctx.fillText(line, VIEW.width / 2, 220 + i * 32));
   ctx.textAlign = 'left';

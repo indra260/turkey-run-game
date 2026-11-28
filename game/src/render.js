@@ -21,25 +21,79 @@ function ellipse(ctx, x, y, rx, ry, fill) {
   ctx.fill();
 }
 
+// Lighten a hex colour toward white by amt (0..1) — for sky gradients.
+function tint(hex, amt) {
+  const n = parseInt(hex.slice(1), 16);
+  const r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
+  const mix = (c) => Math.round(c + (255 - c) * amt);
+  return `rgb(${mix(r)},${mix(g)},${mix(b)})`;
+}
+
 export function drawBackground(ctx, stage, distance, t) {
-  ctx.fillStyle = stage.sky;
+  // v4: vertical sky gradient (deep at the top, pale at the horizon)
+  // instead of one flat fill — the flat sky + bare triangle hills were
+  // the emptiest part of every v3 screenshot.
+  const grad = ctx.createLinearGradient(0, 0, 0, VIEW.groundY);
+  grad.addColorStop(0, stage.sky);
+  grad.addColorStop(1, tint(stage.sky, 0.45));
+  ctx.fillStyle = grad;
   ctx.fillRect(0, 0, VIEW.width, VIEW.height);
-  // Sun and drifting clouds.
+  // Sun with a soft halo, so it reads as light, not a grey disc.
+  const sunGrad = ctx.createRadialGradient(830, 74, 10, 830, 74, 90);
+  sunGrad.addColorStop(0, 'rgba(255,243,196,0.95)');
+  sunGrad.addColorStop(0.35, 'rgba(255,243,196,0.55)');
+  sunGrad.addColorStop(1, 'rgba(255,243,196,0)');
+  ctx.fillStyle = sunGrad;
+  ctx.fillRect(720, -36, 220, 220);
   ctx.fillStyle = '#fff3c4';
   ctx.beginPath(); ctx.arc(830, 74, 34, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#ffdf8a';
+  ctx.beginPath(); ctx.arc(830, 74, 27, 0, Math.PI * 2); ctx.fill();
   ctx.fillStyle = 'rgba(255,255,255,0.85)';
   for (let i = 0; i < 3; i++) {
     const cx = ((i * 340 - distance * 12) % 1100 + 1100) % 1100 - 80;
-    ellipse(ctx, cx, 70 + i * 38, 46, 16, 'rgba(255,255,255,0.85)');
-    ellipse(ctx, cx + 30, 76 + i * 38, 34, 13, 'rgba(255,255,255,0.85)');
+    ellipse(ctx, cx, 70 + i * 38, 46, 16, 'rgba(255,255,255,0.9)');
+    ellipse(ctx, cx + 30, 76 + i * 38, 34, 13, 'rgba(255,255,255,0.9)');
+    ellipse(ctx, cx + 12, 60 + i * 38, 30, 14, 'rgba(255,255,255,0.9)');
   }
-  // Distant hills / rooftops, parallax.
-  ctx.fillStyle = 'rgba(120,70,30,0.35)';
-  for (let i = 0; i < 4; i++) {
-    const hx = ((i * 300 - distance * 30) % 1200 + 1200) % 1200 - 120;
+  // Two rounded hill layers (far + near) instead of bare pyramids:
+  // broad sine ridges with soft colour separation, parallax apart.
+  ctx.fillStyle = 'rgba(120,70,30,0.22)';
+  ctx.beginPath();
+  ctx.moveTo(0, 336);
+  for (let x = 0; x <= VIEW.width; x += 24) {
+    ctx.lineTo(x, 300 - Math.sin((x + distance * 18) * 0.006) * 42 - Math.sin((x + distance * 18) * 0.017) * 12);
+  }
+  ctx.lineTo(VIEW.width, 336); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = 'rgba(120,70,30,0.38)';
+  ctx.beginPath();
+  ctx.moveTo(0, 356);
+  for (let x = 0; x <= VIEW.width; x += 24) {
+    ctx.lineTo(x, 330 - Math.sin((x + distance * 30) * 0.008 + 2.1) * 30 - Math.sin((x + distance * 30) * 0.021) * 8);
+  }
+  ctx.lineTo(VIEW.width, 356); ctx.closePath(); ctx.fill();
+  // Stage dressing on the near ridge: a barn for the farm stages,
+  // pines for the woods — silhouettes only, they never read as actors.
+  const propOff = ((distance * 30) % 1500 + 1500) % 1500 - 300;
+  ctx.fillStyle = 'rgba(110,52,26,0.55)';
+  if (stage.name === 'WOODS') {
+    for (let i = 0; i < 3; i++) {
+      const px = propOff + i * 210;
+      ctx.beginPath();
+      ctx.moveTo(px, 322); ctx.lineTo(px + 22, 268); ctx.lineTo(px + 44, 322); ctx.closePath(); ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(px + 6, 292); ctx.lineTo(px + 22, 250); ctx.lineTo(px + 38, 292); ctx.closePath(); ctx.fill();
+      ctx.fillRect(px + 19, 322, 6, 12);
+    }
+  } else {
+    ctx.fillRect(propOff, 268, 92, 58);
     ctx.beginPath();
-    ctx.moveTo(hx, 330); ctx.lineTo(hx + 130, 210); ctx.lineTo(hx + 260, 330);
-    ctx.closePath(); ctx.fill();
+    ctx.moveTo(propOff - 8, 268); ctx.lineTo(propOff + 46, 232); ctx.lineTo(propOff + 100, 268); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = 'rgba(255,240,200,0.75)';
+    ctx.fillRect(propOff + 36, 292, 20, 34);
+    ctx.fillStyle = 'rgba(110,52,26,0.55)';
+    ctx.fillRect(propOff + 560, 292, 10, 34);
+    ctx.beginPath(); ctx.arc(propOff + 565, 282, 26, 0, Math.PI * 2); ctx.fill();
   }
   // Decorative background fence: deliberately pale and thin, so it
   // never reads as an obstacle (v3: obstacle fences are red-brown
@@ -51,18 +105,38 @@ export function drawBackground(ctx, stage, distance, t) {
     ctx.fillRect(x + 6, 410, 84, 5);
     ctx.fillRect(x + 6, 432, 84, 5);
   }
-  // Ground.
+  // Ground: base fill, a darker rutted track band the actors run on,
+  // scrolling dirt speckles and grass tufts (v4: v3's flat brown slab
+  // read as empty at screenshot size).
   ctx.fillStyle = stage.ground;
   ctx.fillRect(0, VIEW.groundY, VIEW.width, VIEW.height - VIEW.groundY);
+  ctx.fillStyle = 'rgba(0,0,0,0.13)';
+  ctx.fillRect(0, VIEW.groundY + 16, VIEW.width, VIEW.height - VIEW.groundY - 16);
   ctx.fillStyle = stage.grass;
   ctx.fillRect(0, VIEW.groundY, VIEW.width, 14);
+  ctx.fillStyle = 'rgba(255,255,255,0.16)';
+  ctx.fillRect(0, VIEW.groundY, VIEW.width, 3);
+  ctx.strokeStyle = 'rgba(46,84,26,0.65)';
+  ctx.lineWidth = 2;
+  for (let i = 0; i < 16; i++) {
+    const gx = ((i * 131 - distance * 28) % 1020 + 1020) % 1020 - 30;
+    const sway = Math.sin(t * 2 + i) * 1.5;
+    ctx.beginPath();
+    ctx.moveTo(gx, VIEW.groundY + 3); ctx.lineTo(gx - 3 + sway, VIEW.groundY - 7);
+    ctx.moveTo(gx + 5, VIEW.groundY + 3); ctx.lineTo(gx + 7 + sway, VIEW.groundY - 6);
+    ctx.stroke();
+  }
+  ctx.fillStyle = 'rgba(60,32,10,0.35)';
+  for (let i = 0; i < 22; i++) {
+    const sx = ((i * 89 - distance * 28) % 1000 + 1000) % 1000;
+    ellipse(ctx, sx, VIEW.groundY + 30 + ((i * 53) % 44), 4 + (i % 3), 2, 'rgba(60,32,10,0.35)');
+  }
   // Scattered autumn leaves.
   ctx.fillStyle = 'rgba(214,120,40,0.7)';
   for (let i = 0; i < 12; i++) {
     const lx = ((i * 173 - distance * 28) % 1000 + 1000) % 1000;
     ellipse(ctx, lx, VIEW.groundY + 24 + ((i * 37) % 50), 7, 3, 'rgba(214,120,40,0.7)');
   }
-  void t;
 }
 
 export function drawCorn(ctx, e) {
@@ -162,10 +236,30 @@ export function drawObstacle(ctx, e, stage) {
 export function drawTurkey(ctx, turkey, t) {
   const b = turkey.bounds;
   const bob = turkey.onGround && !turkey.sliding ? Math.sin(turkey.runTime * 11) * 3 : 0;
+  // v4: anchor on the bounds' bottom edge, not a hard-coded +58 — the
+  // slide bounds are only 30 tall, so the old anchor sank the sliding
+  // turkey 28 px into the dirt. Squash & stretch: stretch while rising,
+  // squash flat for a beat after landing (turkey.squash counts down).
+  const squash = turkey.squash || 0;
+  const stretch = !turkey.onGround ? Math.min(0.16, Math.abs(turkey.vy) / 4200) : 0;
+  const sx = 1 + stretch + squash * 1.4;
+  const sy = 1 - stretch * 0.7 - squash * 1.1;
+  // Dust puffs kicked up while running on the ground.
+  if (turkey.onGround && !turkey.hidden && !turkey.sliding) {
+    for (let i = 0; i < 3; i++) {
+      const ph = (turkey.runTime * 2.2 + i * 0.33) % 1;
+      ctx.fillStyle = `rgba(226,204,160,${0.35 * (1 - ph)})`;
+      ctx.beginPath();
+      ctx.ellipse(b.x + 10 - ph * 34, b.y + b.h - 3 - ph * 7, 5 + ph * 9, 3 + ph * 4, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
   ctx.save();
-  ctx.translate(b.x + 32, b.y + 58 + bob * 0.4);
+  ctx.translate(b.x + b.w / 2, b.y + b.h + bob * 0.4);
   if (turkey.hidden) { ctx.globalAlpha = 0.25; }
   if (turkey.stumbleLeft > 0 && Math.floor(t * 12) % 2 === 0) ctx.globalAlpha = 0.45;
+  if (turkey.sliding) { ctx.rotate(-0.1); ctx.scale(1.18, 0.62); ctx.translate(0, -16); }
+  else { ctx.scale(sx, sy); }
   // Tail feathers.
   ctx.fillStyle = '#8a4b1f';
   for (let i = -2; i <= 2; i++) {
@@ -174,19 +268,29 @@ export function drawTurkey(ctx, turkey, t) {
   // Body.
   ellipse(ctx, 0, -8, 30, 24, '#b06a2e');
   ellipse(ctx, -4, -4, 26, 18, '#c07f3a');
-  // Wing.
-  ellipse(ctx, -4, -8, 16, 10, '#8a4b1f');
-  // Head + snood + beak.
+  // Wing: flaps hard while airborne, folded on the ground.
+  ctx.save();
+  if (!turkey.onGround) { ctx.translate(-4, -10); ctx.rotate(Math.sin(turkey.runTime * 26) * 0.55); ellipse(ctx, 0, 2, 16, 10, '#8a4b1f'); }
+  else ellipse(ctx, -4, -8, 16, 10, '#8a4b1f');
+  ctx.restore();
+  // Head + snood + beak: stretches forward at speed.
   ellipse(ctx, 22, -30, 13, 12, '#c07f3a');
   ctx.fillStyle = '#e05a4e'; ellipse(ctx, 26, -20, 4, 8, '#e05a4e');
   ctx.fillStyle = '#f7c948';
   ctx.beginPath(); ctx.moveTo(32, -32); ctx.lineTo(44, -28); ctx.lineTo(32, -25); ctx.closePath(); ctx.fill();
   ctx.fillStyle = '#1c1c1c'; ctx.beginPath(); ctx.arc(26, -33, 2.6, 0, Math.PI * 2); ctx.fill();
-  // Legs, running.
+  ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(27, -34, 1, 0, Math.PI * 2); ctx.fill();
+  // Legs: run cycle on the ground, tucked trail in the air, swept
+  // back while sliding.
   ctx.strokeStyle = '#e07b2a'; ctx.lineWidth = 4;
-  const legSwing = turkey.onGround ? Math.sin(turkey.runTime * 11) * 10 : 6;
-  ctx.beginPath(); ctx.moveTo(-8, 12); ctx.lineTo(-8 + legSwing, 30); ctx.stroke();
-  ctx.beginPath(); ctx.moveTo(6, 12); ctx.lineTo(6 - legSwing, 30); ctx.stroke();
+  if (turkey.sliding) {
+    ctx.beginPath(); ctx.moveTo(-6, 10); ctx.lineTo(-24, 16); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(6, 10); ctx.lineTo(-12, 18); ctx.stroke();
+  } else {
+    const legSwing = turkey.onGround ? Math.sin(turkey.runTime * 11) * 10 : 6;
+    ctx.beginPath(); ctx.moveTo(-8, 12); ctx.lineTo(-8 + legSwing, 30); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(6, 12); ctx.lineTo(6 - legSwing, 30); ctx.stroke();
+  }
   ctx.restore();
 }
 
